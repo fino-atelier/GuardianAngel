@@ -1,0 +1,21 @@
+import type { NextConfig } from "next";
+
+const djangoInternalUrl = process.env.DJANGO_INTERNAL_URL ?? "http://localhost:8000";
+
+const nextConfig: NextConfig = {
+  skipTrailingSlashRedirect: true,
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${djangoInternalUrl}/api/:path*/`,
+      },
+      {
+        source: "/accounts/:path*",
+        destination: `${djangoInternalUrl}/accounts/:path*/`,
+      },
+    ];
+  },
+};
+
+export default nextConfig;
