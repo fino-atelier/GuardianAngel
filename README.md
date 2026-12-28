@@ -20,50 +20,6 @@ All the users except for me, the code owner(@fino-atelier), are strictly subject
 
 ## English
 
-## Local development
-
-The Docker setup is for local development. It expects a Next.js app in `frontend/`
-and a Django project in `backend/`, including `frontend/package.json`,
-`backend/requirements.txt`, and `backend/manage.py`.
-
-1. Copy `.env.example` to `.env` and set local values.
-2. Start the services with `docker compose up --build`.
-3. Open the app at <http://localhost:3000>. Nginx proxies requests to Next.js,
-   which proxies API requests to Django on the internal Compose network.
-
-Django reads `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`,
-`DJANGO_CSRF_TRUSTED_ORIGINS`, and the `DB_*` variables from the environment.
-Next.js proxies `/api/*` and `/accounts/*` to Django, so browser requests use
-the same origin and do not expose the backend hostname or any object-storage URL.
-
-For local Dev Tunnels, Nginx preserves the incoming `X-Forwarded-For` and
-`X-Real-IP` headers. Only use this pass-through behind a trusted tunnel or
-proxy that sets those headers; clients can otherwise spoof the displayed IP.
-Without a forwarded public client address, localhost and private Docker gateway
-addresses remain unavailable. TLS and production trusted-proxy configuration
-must be added before public deployment. These development containers use
-`next dev` and Django's `runserver`; they are not production configurations.
-
-## Protected PDF documents
-
-The dashboard accepts PDF files up to 25 MB. Django encrypts each file with
-AES-256-GCM before storing it in the private `document_data` Docker volume.
-Generate a unique 32-byte key and put its base64 value in `.env` as
-`DOCUMENT_ENCRYPTION_KEY` before uploading:
-
-```powershell
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-$bytes = New-Object byte[] 32
-$rng.GetBytes($bytes)
-[Convert]::ToBase64String($bytes)
-$rng.Dispose()
-```
-
-Changing or losing this key makes existing documents unreadable. Keep a secure
-backup and do not commit it. The local Docker volume is for development only;
-production needs private object storage and a managed key service with a
-rotation and recovery plan.
-
 ### Applied protections
 
 1. Upload limits and basic format checks
@@ -155,6 +111,50 @@ Email verification is disabled in this local development configuration. Confirm
 that a colleague controls the account before sharing; production must require
 verified email addresses before granting document access.
 
+### Local development
+
+The Docker setup is for local development. It expects a Next.js app in `frontend/`
+and a Django project in `backend/`, including `frontend/package.json`,
+`backend/requirements.txt`, and `backend/manage.py`.
+
+1. Copy `.env.example` to `.env` and set local values.
+2. Start the services with `docker compose up --build`.
+3. Open the app at <http://localhost:3000>. Nginx proxies requests to Next.js,
+   which proxies API requests to Django on the internal Compose network.
+
+Django reads `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`,
+`DJANGO_CSRF_TRUSTED_ORIGINS`, and the `DB_*` variables from the environment.
+Next.js proxies `/api/*` and `/accounts/*` to Django, so browser requests use
+the same origin and do not expose the backend hostname or any object-storage URL.
+
+For local Dev Tunnels, Nginx preserves the incoming `X-Forwarded-For` and
+`X-Real-IP` headers. Only use this pass-through behind a trusted tunnel or
+proxy that sets those headers; clients can otherwise spoof the displayed IP.
+Without a forwarded public client address, localhost and private Docker gateway
+addresses remain unavailable. TLS and production trusted-proxy configuration
+must be added before public deployment. These development containers use
+`next dev` and Django's `runserver`; they are not production configurations.
+
+### Protected PDF documents
+
+The dashboard accepts PDF files up to 25 MB. Django encrypts each file with
+AES-256-GCM before storing it in the private `document_data` Docker volume.
+Generate a unique 32-byte key and put its base64 value in `.env` as
+`DOCUMENT_ENCRYPTION_KEY` before uploading:
+
+```powershell
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 32
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
+
+Changing or losing this key makes existing documents unreadable. Keep a secure
+backup and do not commit it. The local Docker volume is for development only;
+production needs private object storage and a managed key service with a
+rotation and recovery plan.
+
 ## Social login setup
 
 The login screen supports Google, Kakao, Naver, Apple, and GitHub. Add each
@@ -181,7 +181,7 @@ email provider and require verification before production use.
 After adding credentials, run `docker compose up --build`. The email/password
 flow and configured social providers use Django's server-side session.
 
-## Account management
+### Account management
 
 Signed-in users can delete their account from the dashboard's account-management
 section. The action requires typing `탈퇴`, removes the account and related
