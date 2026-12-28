@@ -1,4 +1,5 @@
 # GuardianAngel
+
 An Ergonomic PDF DRM System
 
 **Languages:** [English](#english) | [한국어](#korean)
@@ -49,18 +50,92 @@ backup and do not commit it. The local Docker volume is for development only;
 production needs private object storage and a managed key service with a
 rotation and recovery plan.
 
-Document access is granted to the owner and invited, already-registered email
-accounts. Every metadata and content request checks the signed-in session and
-document ACL; non-members receive a denial response. The app URL is visible in
-the browser, but the backend and storage URLs are not exposed. A browser viewer
-renders all pages in a continuous, lazy-loaded canvas view and omits the browser
-PDF toolbar's direct download, print, and export controls. It cannot prevent
-screenshots or extraction of document bytes already delivered to an authorized user's device through browser
-tools, so this is access-controlled document delivery, not absolute copy prevention.
-The viewer overlays the current viewer's email, server time, and best-effort
-public client IP; private and local addresses are shown as unavailable. The IP
-is not stored. A trusted reverse proxy must set forwarded IP headers correctly,
-and the watermark is not an audit or identity proof.
+### Applied protections
+
+1. Upload limits and basic format checks
+
+   Only signed-in users can upload. Files must be non-empty PDFs no larger than
+   25 MB. The filename path is normalized, and both the `.pdf` extension and
+   PDF header are checked. These are basic checks, not malware scanning or full
+   PDF-structure validation.
+
+   Implementation: `backend/documents/views.py`
+
+2. Encryption of stored PDF content
+
+   The original PDF bytes are encrypted with AES-256-GCM before storage. Each
+   file gets a random nonce, and the document UUID is used as authenticated
+   additional data, so tampering or swapping ciphertext between documents
+   causes decryption to fail. The key is read from the
+   `DOCUMENT_ENCRYPTION_KEY` environment variable; document operations fail if
+   the key is missing or invalid.
+
+   Implementation: `backend/documents/crypto.py`,
+   `backend/guardianangel/settings.py`
+
+3. Sign-in and per-document authorization
+
+   The backend checks authentication for document lists, metadata, and content
+   requests. Access is limited to the owner and explicitly shared accounts.
+   Unauthorized metadata and content requests are denied. The app URL and
+   document UUID may be visible in the browser; the UUID alone does not grant
+   access. API requests use the frontend origin, so the backend hostname and
+   storage URL are not directly exposed to the browser.
+
+   Implementation: `backend/documents/views.py`,
+   `backend/documents/models.py`
+
+4. Share-permission management
+
+   Only the owner can add or remove a share, and the recipient must be an
+   existing active account. Removing a share blocks subsequent requests, but
+   cannot recall document data that has already been delivered to the
+   recipient's browser.
+
+5. Decryption only after authorization
+
+   The content API checks access before decrypting the stored file and returning
+   it as a PDF. The response sets `Cache-Control: private, no-store` to reduce
+   browser caching and `X-Content-Type-Options: nosniff` to prevent MIME-type
+   sniffing.
+
+6. Viewer watermark and UI restrictions
+
+   The viewer renders PDF pages to canvases and overlays the viewer's email,
+   time, and IP address. It blocks the default context menu, hides the viewer
+   in print styles, and provides no download or print controls. The viewer
+   loads pages as they approach the viewport.
+
+   Implementation: `frontend/app/documents/[documentId]/page.tsx`,
+   `frontend/app/globals.css`
+
+7. **Important limitations**
+   - The watermark is a canvas overlay, not embedded in the stored original
+     PDF. It cannot prevent screenshots or photos, nor prevent access to
+     document data already delivered to the browser through developer tools or
+     network responses.
+   - To display a PDF, the backend must send the decrypted document to the
+     browser. `no-store` reduces ordinary caching; it does not technically
+     prevent a user from saving or copying the document.
+   - The document UUID can appear in the browser address. Hiding it is not the
+     security boundary; authorization checks on every API request are.
+   - The document UUID is difficult to guess, but possession of it does not
+     grant access.
+   - The application-level document encryption protects file content, not
+     database metadata such as titles, original filenames, owners, or shares.
+   - The watermark IP is not used for authentication or authorization. If
+     forwarded IP headers are not set and trusted correctly by the proxy, the
+     displayed value can be spoofed. The IP is not stored, and the watermark
+     is not proof of identity or an audit record. Private and local addresses
+     are shown as unavailable.
+   - Nginx itself listens over HTTP. Confirm that HTTPS is provided by the
+     tunnel or production proxy, and configure HTTPS and trusted proxy
+     handling before production deployment.
+
+   This system provides encryption of stored files, server-side account and
+   sharing checks, and an on-screen watermark. It is not DRM that can
+   completely prevent copying or capture by someone authorized to view a
+   document.
 
 Email verification is disabled in this local development configuration. Confirm
 that a colleague controls the account before sharing; production must require
