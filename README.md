@@ -12,6 +12,8 @@ An Ergonomic PDF DRM System
  - External contributors without write access: Fork this repository, clone your forked repository to a local folder, create a branch other than main, commit and push your changes, and open a Pull Request (PR). I will review the PR once it is opened.
  - Re-approval: Pushing new commits to a PR may dismiss existing approvals and require re-approval.
 
+## Description
+
 **Languages:** [English](#english) | [한국어](#korean)
 
 ## English
